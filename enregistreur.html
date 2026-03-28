@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎙️ Enregistreur de Réunions</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #1a1a2e;
+    color: #ccd6f6;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  header {
+    width: 100%;
+    text-align: center;
+    padding: 28px 0 20px;
+    border-bottom: 1px solid #16213e;
+  }
+  header h1 { font-size: 2rem; color: #e94560; }
+  header p { color: #8892b0; font-size: 0.85rem; margin-top: 4px; }
+
+  .recorder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    border-bottom: 1px solid #16213e;
+    width: 100%;
+  }
+  .timer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #16213e;
+    padding: 10px 24px;
+    border-radius: 24px;
+    margin-bottom: 24px;
+    min-width: 140px;
+    justify-content: center;
+  }
+  .rec-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    background: #e94560;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .timer-text {
+    font-size: 2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+  .record-btn {
+    width: 150px; height: 150px;
+    border-radius: 50%;
+    border: none;
+    background: #e94560;
+    color: white;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    box-shadow: 0 6px 30px rgba(233,69,96,0.4);
+    transition: transform 0.1s, box-shadow 0.2s;
+  }
+  .record-btn:hover { transform: scale(1.04); box-shadow: 0 8px 36px rgba(233,69,96,0.55); }
+  .record-btn:active { transform: scale(0.97); }
+  .record-btn.active {
+    background: #16213e;
+    border: 3px solid #e94560;
+    box-shadow: 0 0 30px rgba(233,69,96,0.3);
+  }
+  .record-btn .icon { font-size: 2.8rem; line-height: 1; }
+  .hint { margin-top: 14px; color: #e94560; font-size: 0.82rem; }
+
+  .list-section {
+    width: 100%;
+    max-width: 720px;
+    padding: 24px 20px;
+    flex: 1;
+    margin: 0 auto;
+  }
+  .list-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+    color: #ccd6f6;
+    text-align: center;
+  }
+  .empty {
+    text-align: center;
+    color: #8892b0;
+    margin-top: 60px;
+  }
+  .empty p { font-size: 1rem; }
+  .empty small { font-size: 0.8rem; color: #495670; margin-top: 6px; display: block; }
+
+  .rec-item {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+  .rec-info { flex: 1; min-width: 0; }
+  .rec-name { font-size: 0.9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rec-meta { font-size: 0.75rem; color: #8892b0; margin-top: 3px; }
+  .rec-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .action-btn {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: #0f3460;
+    color: white;
+    cursor: pointer;
+    font-size: 1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .action-btn:hover { background: #1a4a80; transform: scale(1.1); }
+  .action-btn.playing { background: #e94560; }
+  .action-btn.delete { background: #3d1a1a; }
+  .action-btn.delete:hover { background: #6b2020; }
+  .action-btn.download { background: #1a3d1a; }
+  .action-btn.download:hover { background: #2a6a2a; }
+
+  audio { display: none; }
+
+  .progress-bar {
+    width: 100%;
+    height: 3px;
+    background: #0f3460;
+    border-radius: 2px;
+    margin-top: 6px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-fill {
+    height: 100%;
+    background: #e94560;
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.2s;
+  }
+
+  .encoding-badge {
+    background: #e94560;
+    color: white;
+    font-size: 0.65rem;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: 600;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .format-badge {
+    background: #0f3460;
+    color: #8892b0;
+    font-size: 0.65rem;
+    padding: 2px 7px;
+    border-radius: 10px;
+    font-weight: 600;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎙️ Enregistreur de Réunions</h1>
+  <p>Enregistrez, écoutez et téléchargez vos réunions</p>
+</header>
+
+<div class="recorder">
+  <div class="timer" id="timerBox" style="display:none">
+    <div class="rec-dot"></div>
+    <span class="timer-text" id="timerDisplay">00:00</span>
+  </div>
+
+  <button class="record-btn" id="recordBtn" onclick="toggleRecording()">
+    <span class="icon">⏺</span>
+    <span id="btnLabel">Enregistrer</span>
+  </button>
+
+  <p class="hint" id="recordHint" style="display:none">Enregistrement en cours…</p>
+</div>
+
+<div class="list-section">
+  <div class="list-title" id="listTitle">Enregistrements (0)</div>
+  <div id="recordingsList">
+    <div class="empty">
+      <p>Aucun enregistrement</p>
+      <small>Cliquez sur ⏺ pour commencer</small>
+    </div>
+  </div>
+</div>
+
+<script>
+let mediaRecorder = null;
+let chunks = [];
+let timerInterval = null;
+let seconds = 0;
+let recordings = [];
+let currentAudio = null;
+let currentPlayBtn = null;
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function formatTime(s) {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('fr-FR', {day:'2-digit',month:'2-digit',year:'numeric'})
+    + ' à ' + d.toLocaleTimeString('fr-FR', {hour:'2-digit',minute:'2-digit'});
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + ' Ko';
+  return (bytes / 1024 / 1024).toFixed(1) + ' Mo';
+}
+
+async function toggleRecording() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+}
+
+async function startRecording() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+    // Préférer audio/webm;codecs=opus, fallback sur ce qui est dispo
+    let mimeType = 'audio/webm;codecs=opus';
+    if (!MediaRecorder.isTypeSupported(mimeType)) {
+      mimeType = 'audio/webm';
+      if (!MediaRecorder.isTypeSupported(mimeType)) mimeType = '';
+    }
+
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : {});
+    chunks = [];
+
+    mediaRecorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+    mediaRecorder.onstop = () => saveRecording(stream);
+
+    mediaRecorder.start(100);
+    seconds = 0;
+    timerInterval = setInterval(() => {
+      seconds++;
+      document.getElementById('timerDisplay').textContent = formatTime(seconds);
+    }, 1000);
+
+    document.getElementById('timerBox').style.display = 'flex';
+    document.getElementById('recordHint').style.display = 'block';
+    const btn = document.getElementById('recordBtn');
+    btn.classList.add('active');
+    btn.querySelector('.icon').textContent = '⏹';
+    document.getElementById('btnLabel').textContent = 'Arrêter';
+
+  } catch (err) {
+    alert('Accès au microphone refusé.\n\nAutorisez le microphone dans Chrome :\nCliquez sur 🔒 dans la barre d\'adresse → Microphone → Autoriser');
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder) mediaRecorder.stop();
+  clearInterval(timerInterval);
+  document.getElementById('timerBox').style.display = 'none';
+  document.getElementById('recordHint').style.display = 'none';
+  const btn = document.getElementById('recordBtn');
+  btn.classList.remove('active');
+  btn.querySelector('.icon').textContent = '⏺';
+  document.getElementById('btnLabel').textContent = 'Enregistrer';
+}
+
+function saveRecording(stream) {
+  stream.getTracks().forEach(t => t.stop());
+  const blob = new Blob(chunks, { type: chunks[0]?.type || 'audio/webm' });
+  const url = URL.createObjectURL(blob);
+  const now = new Date();
+  const name = `Reunion_${now.getFullYear()}${pad(now.getMonth()+1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+
+  recordings.unshift({ id: Date.now(), name, url, blob, date: now, duration: seconds });
+  renderList();
+}
+
+function renderList() {
+  document.getElementById('listTitle').textContent = `Enregistrements (${recordings.length})`;
+  const list = document.getElementById('recordingsList');
+  if (recordings.length === 0) {
+    list.innerHTML = `<div class="empty"><p>Aucun enregistrement</p><small>Cliquez sur ⏺ pour commencer</small></div>`;
+    return;
+  }
+  list.innerHTML = recordings.map(r => `
+    <div class="rec-item" id="item-${r.id}">
+      <div class="rec-info">
+        <div class="rec-name">🎵 ${r.name} <span class="format-badge">WEBM</span></div>
+        <div class="rec-meta">${formatDate(r.date)} · ${formatTime(r.duration)} · ${formatSize(r.blob.size)}</div>
+        <div class="progress-bar" id="pb-${r.id}"><div class="progress-fill" id="pf-${r.id}"></div></div>
+      </div>
+      <div class="rec-actions">
+        <button class="action-btn" id="play-${r.id}" onclick="togglePlay(${r.id})" title="Écouter">▶</button>
+        <button class="action-btn download" onclick="downloadRec(${r.id})" title="Télécharger">⬇</button>
+        <button class="action-btn delete" onclick="deleteRec(${r.id})" title="Supprimer">🗑</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function togglePlay(id) {
+  const rec = recordings.find(r => r.id === id);
+  const btn = document.getElementById(`play-${id}`);
+  const pb = document.getElementById(`pb-${id}`);
+  const pf = document.getElementById(`pf-${id}`);
+
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+    if (currentPlayBtn) { currentPlayBtn.textContent = '▶'; currentPlayBtn.classList.remove('playing'); }
+    if (pb) pb.style.display = 'none';
+    if (currentPlayBtn === btn) { currentPlayBtn = null; return; }
+  }
+
+  const audio = new Audio(rec.url);
+  currentAudio = audio;
+  currentPlayBtn = btn;
+  btn.textContent = '⏸';
+  btn.classList.add('playing');
+  pb.style.display = 'block';
+
+  audio.ontimeupdate = () => {
+    if (audio.duration) pf.style.width = (audio.currentTime / audio.duration * 100) + '%';
+  };
+  audio.onended = () => {
+    btn.textContent = '▶'; btn.classList.remove('playing');
+    pb.style.display = 'none'; pf.style.width = '0%';
+    currentAudio = null; currentPlayBtn = null;
+  };
+  audio.play();
+}
+
+function downloadRec(id) {
+  const rec = recordings.find(r => r.id === id);
+  const a = document.createElement('a');
+  a.href = rec.url;
+  a.download = rec.name + '.webm';
+  a.click();
+}
+
+function deleteRec(id) {
+  if (!confirm('Supprimer cet enregistrement ?')) return;
+  const rec = recordings.find(r => r.id === id);
+  if (currentAudio && currentPlayBtn === document.getElementById(`play-${id}`)) {
+    currentAudio.pause(); currentAudio = null; currentPlayBtn = null;
+  }
+  URL.revokeObjectURL(rec.url);
+  recordings = recordings.filter(r => r.id !== id);
+  renderList();
+}
+</script>
+</body>
+</html>
